@@ -39,6 +39,25 @@ function isDev(){try{return sessionStorage.getItem('mathspeed-dev-full-active-v1
 function getProgress(){try{return JSON.parse(localStorage.getItem(PROGRESS)||'{}')||{}}catch(e){return {}}}
 function updateBestLabel(){const p=getProgress();$('bestScore').textContent='🏆 自己ベスト：'+(p.divisionBest||'—')+' 回';$('localRanks').textContent='この端末のTOP3：'+(Array.isArray(p.divisionTop3)&&p.divisionTop3.length?p.divisionTop3.map((n,i)=>(i+1)+'位 '+n+'回').join(' / '):'—')}
 function saveResult(){if(isDev())return;try{const p=getProgress();p.divisionBest=Math.max(0,Number(p.divisionBest)||0,score);p.divisionLast=score;p.divisionTop3=[...(Array.isArray(p.divisionTop3)?p.divisionTop3:[]),score].filter(n=>Number.isInteger(n)&&n>=0).sort((a,b)=>b-a).slice(0,3);p.divisionPlays=Math.max(0,Number(p.divisionPlays)||0)+1;localStorage.setItem(PROGRESS,JSON.stringify(p));updateBestLabel()}catch(e){}}
+// The normal reward is paid once when a 60-second run finishes.
+// Keep the original profile object and all other fields intact.
+function payDivisionCoins(){
+ const amount=Math.max(0,Math.floor(score)*10);
+ if(isDev())return {amount:0,message:'開発者テスト中のためマスコインは加算されません'};
+ if(amount===0)return {amount:0,message:'今回の獲得マスコイン：0枚'};
+ try{
+  const key='mathspeed-v4-profile';
+  const raw=localStorage.getItem(key);
+  if(!raw)return {amount:0,message:'本編のセーブデータが見つからないため、コインを加算できませんでした'};
+  const profile=JSON.parse(raw);
+  if(!profile||typeof profile!=='object'||Array.isArray(profile)||!Number.isSafeInteger(profile.coins)||profile.coins<0)
+   return {amount:0,message:'本編のコインデータを確認できず、加算を見送りました'};
+  if(!Number.isSafeInteger(profile.coins+amount))return {amount:0,message:'コイン残高の上限に達したため加算できませんでした'};
+  profile.coins+=amount;
+  localStorage.setItem(key,JSON.stringify(profile));
+  return {amount,message:'🪙 実験報酬：'+score+'回 × 10枚 = '+amount.toLocaleString()+'マスコイン獲得！'};
+ }catch(e){console.warn('division coin payout failed',e);return {amount:0,message:'保存に失敗したためコインを加算できませんでした'};}
+}
 $('musicToggle').onclick=()=>{musicOn=!musicOn;$('musicToggle').textContent=musicOn?'♫ BGM ON':'♫ BGM OFF';if(musicOn&&state!=='ready'&&state!=='end')startBgm();else stopBgm()};
 updateBestLabel();
 
@@ -51,7 +70,7 @@ function place(i){if(state!=='playing'||selected===null)return;slots[i]=selected
 $('top').onclick=()=>place(0);$('bottom').onclick=()=>place(1);$('clear').onclick=()=>{if(state==='playing'){slots=[null,null];selected=null;drawUI()}};$('restart').onclick=()=>begin();$('start').onclick=()=>begin();
 function begin(){$('backToMinis').hidden=true;stopBgm();remaining=60;score=0;$('score').textContent=0;state='playing';startBgm();$('character').className='character';$('mixer').className='mixer';deadline=performance.now()+60000;$('overlay').hidden=true;$('scene').classList.remove('shake','flash');newQuestion()}
 function rankingErrorText(e){const c=String(e&&e.code||'');if(c.includes('permission-denied')||c.includes('PERMISSION_DENIED'))return 'Firebaseルールの権限不足';if(c.includes('operation-not-allowed'))return '匿名認証が無効';if(c.includes('network'))return 'ネットワーク接続エラー';if(!window.MS_RANK_FIREBASE_CONFIG)return 'Firebase設定ファイルが見つかりません';return c||String(e&&e.message||'不明なエラー')}
-function finish(){state='end';$('backToMinis').hidden=false;$('start').textContent='もう一度挑戦';stopBgm();saveResult();if(!isDev()&&!window.MSRanking){$('nationalStatus').textContent='📡 全国ランキング：ランキング用スクリプトが読み込めません';}if(!isDev()&&window.MSRanking&&score>0)MSRanking.submit('division',score).then(r=>{const n=document.getElementById('nationalStatus');if(n)n.textContent='🌏 全国ランキング：'+(r.rank?'第'+r.rank+'位！':'記録を登録しました')}).catch(e=>{const n=document.getElementById('nationalStatus');if(n)n.textContent='📡 全国ランキング送信失敗：'+rankingErrorText(e)+'（端末の記録は保存済み）';console.warn('division ranking',e)});$('mixer').className='mixer';$('modalTitle').textContent='🔬 実験終了！';$('modalText').innerHTML=`成功した実験は <b style="font-size:28px;color:#f5d77c">${score} 回</b>！<br>また研究室で挑戦するのじゃ！`;$('start').textContent='もう一度挑戦';$('overlay').hidden=false;drawUI()}
+function finish(){state='end';$('backToMinis').hidden=false;$('start').textContent='もう一度挑戦';stopBgm();saveResult();const coinReward=payDivisionCoins();if(!isDev()&&!window.MSRanking){$('nationalStatus').textContent='📡 全国ランキング：ランキング用スクリプトが読み込めません';}if(!isDev()&&window.MSRanking&&score>0)MSRanking.submit('division',score).then(r=>{const n=document.getElementById('nationalStatus');if(n)n.textContent='🌏 全国ランキング：'+(r.rank?'第'+r.rank+'位！':'記録を登録しました')}).catch(e=>{const n=document.getElementById('nationalStatus');if(n)n.textContent='📡 全国ランキング送信失敗：'+rankingErrorText(e)+'（端末の記録は保存済み）';console.warn('division ranking',e)});$('mixer').className='mixer';$('modalTitle').textContent='🔬 実験終了！';$('modalText').innerHTML=`成功した実験は <b style="font-size:28px;color:#f5d77c">${score} 回</b>！<br>また研究室で挑戦するのじゃ！<br><strong style="color:#ffdf87">${coinReward.message}</strong>`;$('start').textContent='もう一度挑戦';$('overlay').hidden=false;drawUI()}
 function burst(x,y,col,count){ /* SVG apparatus handles visual feedback. */ }
 function draw(t){ /* Character and mixer are animated with independent sprites and SVG. */ }
 function tick(t){if(state==='playing'||state==='fail'||state==='success'){remaining=Math.max(0,(deadline-t)/1000);$('time').textContent=remaining.toFixed(1);$('bar').style.width=(remaining/60*100)+'%';if(remaining<=0)finish();else if(state==='fail'&&t>=penaltyEnd){state='playing';$('scene').classList.remove('shake');newQuestion()}else if(state==='success'&&t>=successEnd){state='playing';$('scene').classList.remove('flash');newQuestion()}}draw(t);requestAnimationFrame(tick)}requestAnimationFrame(tick);newQuestion();
