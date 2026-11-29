@@ -25,7 +25,7 @@
 </head>
 <body>
 <div class="wrap">
-  <nav class="top"><a class="back" href="./index.html">← マスピード</a><span class="version">NATIONAL RANKING / Ver.11.3.9</span></nav>
+  <nav class="top"><a class="back" href="./index.html">← マスピード</a><span class="version">NATIONAL RANKING / Ver.11.3.10</span></nav>
   <header class="hero"><div class="text"><span class="eyebrow">MATHSPEED · NATIONAL RECORDS</span><h1>🏆 全国ランキング</h1><p>日本中の挑戦者と、記録だけで勝負！<br>名前・プロフィールは公開しません。</p></div><div class="crest" aria-hidden="true"><span>🏆</span></div></header>
   
   <div class="tabs" role="tablist" aria-label="ミニゲームを選ぶ">
@@ -36,7 +36,7 @@
   </div>
   <section class="main" id="rankPanel" role="tabpanel" aria-labelledby="tabSlime">
     <div class="mainHead"><div><h2 id="gameName">計算スライムの冒険</h2><p id="metricDesc">走った距離で競う（単位：m）</p></div><span class="alltime">歴代 TOP 3</span></div>
-    <div class="list" id="rankList" aria-live="polite"></div>
+    <div class="list" id="rankList" aria-live="polite"></div><div style="text-align:center;margin-top:12px"><button id="retryRanking" class="btn secondary" type="button">↻ 再読み込み</button></div>
     <p class="noNames">🔒 公開するのは順位と記録だけ。名前・アバター・個人情報は表示しません。</p>
     <div class="myBest"><div><small>自分の全国ベスト</small><b>この端末の匿名プレイヤーの記録</b></div><strong id="myBest">—</strong></div>
   </section>
@@ -50,21 +50,22 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="./ranking-firebase-config.js?v=11.1.0"></script>
-<script src="./ranking-client.js?v=11.3.9"></script>
+<script src="./ranking-client.js?v=11.3.10"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);let game=(['slime','tower','seiken','division'].includes(new URLSearchParams(location.search).get('game'))?new URLSearchParams(location.search).get('game'):'slime');
 const meta={slime:{name:'計算スライムの冒険',desc:'走った距離で競う（単位：m）',unit:'m'},tower:{name:'足し算キッズの無限階層',desc:'60秒間に到達した階層で競う',unit:'階'},seiken:{name:'かけ算ファイターの正拳突き',desc:'81マス中50正解・5ミス未満でK.O.／最短タイム順',unit:'秒'},division:{name:'割り算博士の分数実験',desc:'60秒間の実験成功回数で競う',unit:'回'}};
 const fmt=(n,g)=>n===null?'—':g==='seiken'?Number(n/100).toFixed(2)+' 秒':Number(n).toLocaleString('ja-JP')+' '+meta[g].unit;
-async function render(){const g=game,info=meta[g];$('gameName').textContent=info.name;$('metricDesc').textContent=info.desc;
+function describeRankingError(e){const code=String(e&&e.code||'');const msg=String(e&&e.message||'');if(!window.MS_RANK_FIREBASE_CONFIG)return 'ranking-firebase-config.js が見つからないか、設定が未定義です';if(!window.firebase)return 'Firebase SDKの読み込みに失敗しました';if(!window.MSRanking)return 'ranking-client.js の読み込みに失敗しました';if(/permission.denied/i.test(code+' '+msg))return 'Firebaseルールで読み取りが拒否されました（divisionのルール公開を確認）';if(/operation-not-allowed/i.test(code+' '+msg))return 'Firebase Authenticationで匿名認証を有効にしてください';if(/invalid-api-key|invalid-app-credential|api-key-not-valid/i.test(code+' '+msg))return 'FirebaseのAPIキー設定が不正です';if(/network|offline/i.test(code+' '+msg))return 'ネットワークに接続できません';return (code||msg||'不明なエラー').slice(0,130)}
+ async function render(){const g=game,info=meta[g];$('gameName').textContent=info.name;$('metricDesc').textContent=info.desc;
 const list=$('rankList');list.textContent='読み込み中…';$('myBest').textContent='…';
 for(const b of document.querySelectorAll('[data-game]')){const selected=b.dataset.game===g;b.setAttribute('aria-selected',selected?'true':'false');b.classList.toggle('active',selected)}
 try{const [top,best]=await Promise.all([MSRanking.top3(g),MSRanking.myBest(g)]);if(game!==g)return;
  list.textContent='';for(let i=0;i<3;i++){const row=document.createElement('div');row.className='rankRow';row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;margin:8px 0;background:#243e59;border:2px solid #a99b77;border-radius:12px;font-weight:900';
  const label=document.createElement('span');label.textContent=['🥇 1位','🥈 2位','🥉 3位'][i];const score=document.createElement('strong');score.textContent=top[i]!==undefined?fmt(top[i].score,g):'記録なし';row.append(label,score);list.append(row)}
  $('myBest').textContent=fmt(best,g);
-}catch(e){if(game!==g)return;list.textContent='📡 読み込みできません。Firebaseの匿名認証とデータベースルールを確認してね。';$('myBest').textContent='—';console.warn('ranking read',e)}}
+}catch(e){if(game!==g)return;list.textContent='📡 読み込みエラー：'+describeRankingError(e)+'。設定を確認してから「再読み込み」を押してね。';$('myBest').textContent='—';console.warn('ranking read',e)}}
 for(const b of document.querySelectorAll('[data-game]'))b.addEventListener('click',()=>{game=b.dataset.game;render()});
-render();
+$('retryRanking').addEventListener('click',render);render();
 })();
 </script>
 </body>
