@@ -596,7 +596,65 @@ function renderRematchUI(g){
  $('rematchStatus').classList.toggle('waiting',ownVote||theirVote);
  $('rematchBoardStatus').textContent=status;
 }
+function msCoinRewardOnline(g){
+ const me=isHost?'host':'guest';const opposite=isHost?'guest':'host';
+ if(g?.status!=='finished'||!['host','guest','draw'].includes(g.winner)||!roomCode||!uid||
+    !g.hostUid||!g.guestUid||g[me+'Uid']!==uid||!Number.isFinite(Number(g.initialAt))||Number(g.initialAt)<=0)
+   return {gain:0,status:'対戦報酬は確認できませんでした'};
+ const unique=[roomCode,String(g.initialAt),g.hostUid,g.guestUid].join('|');
+ const otherUid=g[opposite+'Uid'];
+ const today=(()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}catch{return new Date().toISOString().slice(0,10)}})();
+ let data={};try{data=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')||{}}catch{}
+ const ledger=Array.isArray(data.onlineCoinLedger)?data.onlineCoinLedger.slice(-249).filter(x=>x&&typeof x.id==='string'):[];
+ const previous=ledger.find(x=>x.id===unique);
+ if(previous)return {gain:Number(previous.gain)||0,status:previous.gain>0?'受け取り済み':(previous.reason||'報酬上限に達しました')};
+ const todayLogs=ledger.filter(x=>x.date===today&&x.gain>0);
+ const sameOpponent=todayLogs.filter(x=>x.opponent===otherUid).length;
+ const rateLimited=todayLogs.length>=15||sameOpponent>=3;
+ const gain=rateLimited?0:(g.winner==='draw'?40:g.winner===me?100:20);
+ const reason=rateLimited?'報酬上限（同じ相手は1日3戦／合計15戦）':'受け取り完了';
+ ledger.push({id:unique,date:today,opponent:otherUid,gain,reason});
+ data.onlineCoinLedger=ledger.slice(-250);
+ data.coins=Math.max(0,Math.floor(Number(data.coins)||0))+gain;
+ try{localStorage.setItem(PROFILE_KEY,JSON.stringify(data));return {gain,status:reason,wallet:data.coins}}
+ catch{return {gain:0,status:'報酬を保存できませんでした（ブラウザの保存設定を確認）'}}
+}
+
+
+/* Ver.10.12.35: online trophy sync, per-player per-match idempotency. */
+function msOnlineTrophyRecord(g,rematch){
+ try{
+  if(!g||g.status!=='finished'||!roomCode||!uid||!g.hostUid||!g.guestUid)return;
+  const side=isHost?'host':'guest';if(g[side+'Uid']!==uid)return;
+  const matchId=Number(g.initialAt);if(!Number.isFinite(matchId)||matchId<=0)return;
+  const key='mathspeed-v10-online-trophy-ledger';
+  const stamp=[roomCode,matchId,g.hostUid,g.guestUid,uid].join('|');
+  const ledger=JSON.parse(localStorage.getItem(key)||'[]');
+  if(Array.isArray(ledger)&&ledger.includes(stamp))return;
+  const extraKey='mathspeed-v10-trophy-stats',achKey='mathspeed-v7-achievements';
+  const stats=JSON.parse(localStorage.getItem(extraKey)||'{}')||{};
+  const ach=JSON.parse(localStorage.getItem(achKey)||'{}')||{};
+  const win=g.winner===side;
+  stats.onlineplays=(Number(stats.onlineplays)||0)+1;
+  if(win)stats.onlinewins=(Number(stats.onlinewins)||0)+1;
+  if(rematch)stats.flags={...(stats.flags||{}),onlinerematch:1};
+  const unlocked=new Set(Array.isArray(ach.unlocked)?ach.unlocked:[]);
+  for(const [id,threshold] of [['onlinewins1',1],['onlinewins10',10],['onlinewins100',100],['onlinewins500',500]])
+    if(stats.onlinewins>=threshold)unlocked.add(id);
+  if(stats.onlineplays>=1000)unlocked.add('online1000');
+  if(stats.flags?.onlinerematch)unlocked.add('onlinerematch');
+  ach.unlocked=[...unlocked];
+  // Commit records before ledger. A storage error must not mark a game as processed.
+  localStorage.setItem(extraKey,JSON.stringify(stats));
+  localStorage.setItem(achKey,JSON.stringify(ach));
+  localStorage.setItem(key,JSON.stringify([...(Array.isArray(ledger)?ledger:[]).slice(-4999),stamp]));
+ }catch(err){console.warn('Online trophy sync:',err)}
+}
+
+
 function renderFinish(g,meSide,myCnt,opCnt){
+ msOnlineTrophyRecord(g,false);
+ const msPayout=msCoinRewardOnline(g);
  const resultKey=roomCode+'|'+g.initialAt;
  if(resultDismissedKey===resultKey){show('battleResult',false);return}
  const drawn=g.winner==='draw',win=g.winner===meSide;
@@ -618,7 +676,7 @@ function renderFinish(g,meSide,myCnt,opCnt){
   duel.dataset.resultKey=resultKey;
  }
  $('resultMyCards').textContent=myCnt+'枚';$('resultTheirCards').textContent=opCnt+'枚';
- $('resultNote').textContent=g.lastMove||'対戦終了。';
+ $('resultNote').textContent=(g.lastMove||'対戦終了。')+'　｜　🪙 '+(msPayout.gain?'+'+msPayout.gain+' マスコイン':'')+' '+msPayout.status;
  renderRematchUI(g);
  show('resultAgain',true);
  show('battleResult',true);

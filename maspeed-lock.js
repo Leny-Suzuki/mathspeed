@@ -1,4 +1,4 @@
-/* マスピード 簡易プレイ制限 Ver.11.3.16 | 同一ブラウザ内のみ */
+/* マスピード 簡易プレイ制限 Ver.11.3.18 | 同一ブラウザ内のみ */
 (()=>{'use strict';
  const KEY='mathspeed-parental-locked-v1';
  const PIN_HASH='8e8c0900';
@@ -40,7 +40,7 @@
   if(currentMode==='activate'){try{localStorage.setItem(KEY,'1')}catch(e){error.textContent='このブラウザでは保存できません。設定を確認してください。';return}isLocked=true;document.documentElement.classList.add('ms-guardian-locked');open('unlock');}
   else{try{localStorage.removeItem(KEY)}catch(e){error.textContent='保存領域を更新できませんでした。';return}isLocked=false;document.documentElement.classList.remove('ms-guardian-locked');close()}
  }
- function setupVersionLongPress(){const title=document.querySelector('#titleOverlay .titlePanel.titleArt');if(!title)return;const b=document.createElement('button');b.type='button';b.id='msGuardianVersion';b.textContent='Ver.11.3.16';b.title='保護者・教員用：5秒長押し';b.setAttribute('aria-label','バージョン 11.3.16。5秒長押しでプレイ制限を設定');title.append(b);
+ function setupVersionLongPress(){const title=document.querySelector('#titleOverlay .titlePanel.titleArt');if(!title)return;const b=document.createElement('button');b.type='button';b.id='msGuardianVersion';b.textContent='Ver.11.3.18';b.title='保護者・教員用：5秒長押し';b.setAttribute('aria-label','バージョン 11.3.16。5秒長押しでプレイ制限を設定');title.append(b);
   let timer=null;const stop=()=>{if(timer!==null){clearTimeout(timer);timer=null}};
   b.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;e.stopPropagation();stop();timer=setTimeout(()=>{timer=null;open('activate')},5000)});
   for(const evt of ['pointerup','pointercancel','pointerleave'])b.addEventListener(evt,e=>{e.stopPropagation();stop()});
