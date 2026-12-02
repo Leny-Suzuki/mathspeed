@@ -27,7 +27,7 @@ function load(){let x;try{x=JSON.parse(localStorage.getItem(KEY)||'null')}catch(
 let data=load(),offerContinuation=null,demoMatch=false,demoSavedPending=null,demoSavedCurrent=null,previewCount=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 function remaining(){return records.filter(r=>!data.defeated.includes(r.id));}
-function rollAfterWin(){if(data.enabled!==true||data.pending||data.current||!remaining().length)return;
+function rollAfterWin(){if(window.MasEventControl.active()!=='hyakki'||window.MasEventControl.isTest())return;if(data.enabled!==true||data.pending||data.current||!remaining().length)return;
  if(Math.random()<.05){const list=remaining();data.pending=list[Math.floor(Math.random()*list.length)].id;}
  save();}
 function howl(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -35,7 +35,7 @@ function howl(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!
  for(let i=0;i<3;i++){const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(520-i*95,t+i*.16);o.frequency.exponentialRampToValueAtTime(170-i*24,t+i*.16+.54);g.gain.setValueAtTime(.0001,t+i*.16);g.gain.exponentialRampToValueAtTime(.075,t+i*.16+.06);g.gain.exponentialRampToValueAtTime(.0001,t+i*.16+.55);o.connect(g).connect(a.destination);o.start(t+i*.16);o.stop(t+i*.16+.56)}setTimeout(()=>a.close().catch(()=>{}),1700);
  }catch(e){}}
 function closeEl(id){const el=document.getElementById(id);if(el)el.hidden=true;}
-function offerPending(continuation){if(data.enabled!==true&&!demoMatch)return false;const enemy=byId(data.pending);if(!enemy)return false;
+function offerPending(continuation){if(window.MasEventControl.active()!=='hyakki'&&!demoMatch)return false;if(data.enabled!==true&&!demoMatch)return false;const enemy=byId(data.pending);if(!enemy)return false;
  offerContinuation=typeof continuation==='function'?continuation:null;
  const el=document.getElementById('hyakkiEncounter');if(!el)return false;
  document.getElementById('hyakkiEncounterName').textContent=enemy.name+'が現れた！';
@@ -52,7 +52,7 @@ function complete(id,winner){const e=byId(id||data.current);if(!e)return {coins:
  if(!data.attempted.includes(e.id))data.attempted.push(e.id);
  let coins=0;
  if(winner==='player'&&!data.defeated.includes(e.id)){data.defeated.push(e.id);coins=window.MasHyakkiBattle?.awardCoins?.(500)||0;}
- data.current=null;save();return {coins};}
+ data.current=null;save();window.MasAchievements?.syncCosmetics?.();return {coins};}
 function drawLibrary(){const grid=document.getElementById('hyakkiBookGrid');if(!grid)return;
  grid.replaceChildren();
  for(const [i,r] of records.entries()){const isWon=previewCount===null?data.defeated.includes(r.id):i<previewCount,tried=data.attempted.includes(r.id);
@@ -65,18 +65,18 @@ function drawLibrary(){const grid=document.getElementById('hyakkiBookGrid');if(!
  document.getElementById('hyakkiBookProgress').textContent=(previewCount===null?`図鑑 ${won}/12種　🪙 ${won*500}/6000 コイン獲得`:`🧪 テスト表示：図鑑 ${won}/12種（コイン・セーブ変更なし）`);
 }
 function showModal(tab='intro'){
- data.seen=true;save();const modal=document.getElementById('hyakkiEventModal');if(!modal)return;
+ if(!window.MasEventControl.isTest()&&window.MasEventControl.production()==='hyakki'){data.seen=true;save()}const modal=document.getElementById('hyakkiEventModal');if(!modal)return;
  modal.hidden=false;
  document.getElementById('hyakkiIntroPage').hidden=tab==='book';document.getElementById('hyakkiBookPage').hidden=tab!=='book';
  document.querySelectorAll('.hyakki-tab').forEach(btn=>btn.classList.toggle('active',btn.dataset.tab===tab));
  drawLibrary();updateModeUI();
 }
 function hideModal(){closeEl('hyakkiEventModal');}
-function updateModeUI(){const status=document.getElementById('hyakkiModeStatus');if(!status)return;
- status.textContent=data.enabled===true?'✅ きもだめし中：勝利後5％で妖怪が出現':data.enabled===false?'🌿 通常モード：妖怪は出現しない':'どちらかの遊び方を選んでね。';
+function updateModeUI(){const running=window.MasEventControl.active()==='hyakki'&&!window.MasEventControl.isTest();for(const id of ['hyakkiEnable','hyakkiDisable']){const b=document.getElementById(id);if(b)b.disabled=!running;}const status=document.getElementById('hyakkiModeStatus');if(!status)return;
+ status.textContent=!running?'妖怪たちはひゅるりと闇夜に消えていった……。（開催停止または試遊中）':data.enabled===true?'✅ きもだめし中：勝利後5％で妖怪が出現':data.enabled===false?'🌿 通常モード：妖怪は出現しない':'どちらかの遊び方を選んでね。';
  for(const [id,yes] of [['hyakkiEnable',true],['hyakkiDisable',false]]){const b=document.getElementById(id);b?.classList.toggle('active',data.enabled===yes);b?.setAttribute('aria-pressed',String(data.enabled===yes))}}
-function setEnabled(v){data.enabled=!!v;save();updateModeUI();closeEl('hyakkiEncounter');hideModal()}
-function launchButton(){const host=document.getElementById('ms109News');if(!host)return;
+function setEnabled(v){if(window.MasEventControl.active()!=='hyakki'||window.MasEventControl.isTest())return;data.enabled=!!v;save();updateModeUI();closeEl('hyakkiEncounter');hideModal()}
+function launchButton(){return;const host=document.getElementById('ms109News');if(!host)return;
  const row=document.createElement('div');row.className='msHyakkiHomeRow';row.id='msHyakkiHomeRow';const b=document.createElement('button');b.type='button';b.id='hyakkiEventLauncher';b.className='hyakki-event-launch';b.textContent='🏮 百鬼夜行　｜　きもだめし・妖怪図鑑';b.onclick=()=>showModal('intro');row.appendChild(b);host.after(row);
 }
 function install(){if(document.getElementById('hyakkiEventModal'))return;
@@ -100,7 +100,7 @@ function install(){if(document.getElementById('hyakkiEventModal'))return;
     <div class="hyakki-intro-section"><h3>② 12体の妖怪が突然乱入！</h3><p>きもだめし中、通常対戦に勝つと5％の確率で「ひゅ〜どろどろ……」と妖怪が現れる。<strong>勝負する／逃げる</strong>を選ぼう！</p>
        <p>勝てば図鑑に妖怪の絵と紹介が追加され、<b>1体につき500マスコイン</b>。12体で最大6000枚！　一度倒した妖怪はもう出現しないけど、負けた妖怪にはまた出会えるよ。</p></div>
     <div class="hyakki-intro-section hyakki-secret"><img src="${ROOT}sunekosuri_walk_front.png" alt="ひみつきちを歩くすねこすりの小さなドット絵"><div><h3>③ ひみつきちにすねこすりが遊びに来る！</h3><p>きせきねこと同じ確率で秘密基地を訪問！ 出会えたら5,000マスコインをプレゼント！</p></div></div>
-     <div class="hyakki-intro-section hyakki-schedule"><h3>④ 期間限定イベントについて</h3><p>百鬼夜行は<strong>期間限定イベント</strong>！ イベント終了後も、いつかまた復活するかも……？</p><p>イベントが終わっても、<b>妖怪図鑑の収集記録や獲得済みの限定キャラはそのまま保存</b>。復刻したときは、前回の続きから集められるよ！</p></div>
+     <div class="hyakki-intro-section hyakki-schedule"><h3>④ 開催期間と復刻について</h3><p>百鬼夜行は<strong>期間限定イベント</strong>！ イベント終了後も、いつかまた復活するかも……？</p><p>イベントが終わっても、<b>妖怪図鑑の収集記録や獲得済みの限定キャラはそのまま保存</b>。次回の百鬼夜行では、前回の続きから集められるよ！</p><p>※具体的な開始・終了日時はゲーム内のお知らせで案内するよ。</p></div>
     <div class="hyakki-actions"><button type="button" id="hyakkiIntroBook">妖怪図鑑を見る</button><button type="button" id="hyakkiIntroStart">冒険を続ける</button></div>
    </div>
    <div id="hyakkiBookPage" hidden><div class="hyakki-progress" id="hyakkiBookProgress"></div><p class="hyakki-book-info">戦いに勝つと妖怪の姿と説明が明らかになるよ。負けた妖怪は、次の出現時にもう一度挑戦できる。</p><div class="hyakki-book-grid" id="hyakkiBookGrid"></div></div>
@@ -121,7 +121,7 @@ function install(){if(document.getElementById('hyakkiEventModal'))return;
  </section>`;
  document.body.append(...Array.from(d.children));
  // Debug previews remain opt-in; ordinary players see the finished event only.
- if(new URLSearchParams(location.search).get('hyakki_test')==='1') document.getElementById('hyakkiTestPanel').hidden=false;
+ /* Test controls live in authenticated developer menu. */
  document.getElementById('hyakkiClose').onclick=hideModal;
  document.getElementById('hyakkiIntroStart').onclick=hideModal;
  document.getElementById('hyakkiIntroBook').onclick=()=>showModal('book');
@@ -137,9 +137,9 @@ function install(){if(document.getElementById('hyakkiEventModal'))return;
  launchButton();
  // Test controls are directly inside the event dialog: keep the title menu compact.
 
- if(data.enabled===null)setTimeout(()=>showModal('intro'),1000);
- else if(data.pending&&data.enabled)setTimeout(()=>{if(document.getElementById('titleOverlay')&&!document.getElementById('titleOverlay').classList.contains('hidden'))offerPending(null)},1000);
+ if(data.enabled===null&&window.MasEventControl.production()==='hyakki'){}
+ else if(data.pending&&data.enabled&&window.MasEventControl.production()==='hyakki'&&!window.MasEventControl.isTest())setTimeout(()=>{if(document.getElementById('titleOverlay')&&!document.getElementById('titleOverlay').classList.contains('hidden'))offerPending(null)},1000);
 }
-window.MasHyakki={records,rollAfterWin,offerPending,complete,current:()=>byId(data.current),open:showModal,isEnabled:()=>data.enabled,testState:()=>({enabled:data.enabled,pending:data.pending,defeated:data.defeated.slice(),attempted:data.attempted.slice()})};
+window.MasHyakki={records,demo(id,continuation){if(demoMatch||!byId(id))return false;demoMatch=true;demoSavedPending=data.pending;demoSavedCurrent=data.current;data.pending=id;return offerPending(continuation)},rollAfterWin,offerPending,complete,current:()=>byId(data.current),open:showModal,isEnabled:()=>data.enabled,testState:()=>({enabled:data.enabled,pending:data.pending,defeated:data.defeated.slice(),attempted:data.attempted.slice()})};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
 })();
