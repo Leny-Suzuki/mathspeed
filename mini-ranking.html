@@ -42,7 +42,7 @@
     <div class="myBest"><div><small>自分の全国ベスト</small><b>この端末の匿名プレイヤーの記録</b></div><strong id="myBest">—</strong></div>
   </section>
   
-  <div class="links"><a href="./slime-adventure.html">🟢 計算スライムで遊ぶ</a><a href="./addition-kids-tower.html">➕ 足し算キッズで遊ぶ</a><a href="./kakezan-fighter.html">👊 かけ算ファイターで遊ぶ</a><a href="./division-doctor.html">🧪 割り算博士で遊ぶ</a><a href="./hikizan-ninja.html?v=11.4.8">🥷 引き算忍者で遊ぶ</a></div>
+  <div class="links"><a href="./slime-adventure.html">🟢 計算スライムで遊ぶ</a><a href="./addition-kids-tower.html">➕ 足し算キッズで遊ぶ</a><a href="./kakezan-fighter.html">👊 かけ算ファイターで遊ぶ</a><a href="./division-doctor.html">🧪 割り算博士で遊ぶ</a><a href="./hikizan-ninja.html?v=11.4.10">🥷 引き算忍者で遊ぶ</a></div>
   <p class="footer">アップデート後に終了した新しいプレイだけを全国ランキングに登録。<br>古い記録は全国ランキングに送信しません。既存の自己ベストはそのまま維持します。<br>正式接続 Ver.11.4.8 ｜ Firebase全国ランキング</p>
 </div>
 <div class="celebrate" id="celebrate" hidden role="dialog" aria-modal="true" aria-labelledby="winHeading"><div class="winPanel"><div class="winMedal" id="winMedal">🥇</div><h2 id="winHeading">全国ランキングにランクイン！</h2><p id="winDetail"></p><button class="btn" id="closeWin" type="button">ランキングを見る</button></div></div>
@@ -54,7 +54,7 @@
 <script src="./ranking-client.js?v=11.4.8"></script>
 <script>
 (()=>{'use strict';const $=id=>document.getElementById(id);let game=(['slime','tower','seiken','division','ninja'].includes(new URLSearchParams(location.search).get('game'))?new URLSearchParams(location.search).get('game'):'slime');
-const meta={slime:{name:'計算スライムの冒険',desc:'走った距離で競う（単位：m）',unit:'m'},tower:{name:'足し算キッズの無限階層',desc:'60秒間に到達した階層で競う',unit:'階'},seiken:{name:'かけ算ファイターの正拳突き',desc:'81マス中50正解・5ミス未満でK.O.／最短タイム順',unit:'秒'},division:{name:'割り算博士の分数実験',desc:'60秒間の実験成功回数で競う',unit:'回'},ninja:{name:'引き算忍者の手裏剣修行',desc:'60秒間の撃破数で競う',unit:'体'}};
+const meta={slime:{name:'計算スライムの冒険',desc:'走った距離で競う（単位：m）',unit:'m'},tower:{name:'足し算キッズの無限階層',desc:'60秒間に到達した階層で競う',unit:'階'},seiken:{name:'かけ算ファイターの正拳突き',desc:'81マス中50正解・5ミス未満でK.O.／最短タイム順',unit:'秒'},division:{name:'割り算博士の分数実験',desc:'60秒間の実験成功回数で競う',unit:'回'},ninja:{name:'引き算忍者の手裏剣修行',desc:'60秒間の成功回数で競う',unit:'回'}};
 const fmt=(n,g)=>n===null?'—':g==='seiken'?Number(n/100).toFixed(2)+' 秒':Number(n).toLocaleString('ja-JP')+' '+meta[g].unit;
 function describeRankingError(e){const code=String(e&&e.code||'');const msg=String(e&&e.message||'');if(!window.MS_RANK_FIREBASE_CONFIG)return 'ranking-firebase-config.js が見つからないか、設定が未定義です';if(!window.firebase)return 'Firebase SDKの読み込みに失敗しました';if(!window.MSRanking)return 'ranking-client.js の読み込みに失敗しました';if(/permission.denied/i.test(code+' '+msg))return 'Firebase Realtime Databaseの権限エラーです。該当ミニゲーム用ルールが公開されているか確認してください（この画面の更新だけでは直りません）';if(/operation-not-allowed/i.test(code+' '+msg))return 'Firebase Authenticationで匿名認証を有効にしてください';if(/invalid-api-key|invalid-app-credential|api-key-not-valid/i.test(code+' '+msg))return 'FirebaseのAPIキー設定が不正です';if(/network|offline/i.test(code+' '+msg))return 'ネットワークに接続できません';return (code||msg||'不明なエラー').slice(0,130)}
  async function render(){const g=game,info=meta[g];$('gameName').textContent=info.name;$('metricDesc').textContent=info.desc;
