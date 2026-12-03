@@ -1,6 +1,6 @@
 /* マスピード全国ランキング / Anonymous Auth */
 (function(){'use strict';
- const GAMES={slime:{unit:'m',max:100000},tower:{unit:'階',max:1000},seiken:{unit:'cs',max:360000,min:1,ascending:true},division:{unit:'回',max:1000}};
+ const GAMES={slime:{unit:'m',max:100000},tower:{unit:'階',max:1000},seiken:{unit:'cs',max:360000,min:1,ascending:true},division:{unit:'回',max:1000},ninja:{unit:'体',max:1000,min:1}};
  let ready;
  function init(){if(ready)return ready;ready=(async()=>{if(!window.firebase||!window.MS_RANK_FIREBASE_CONFIG)throw Error('Firebaseの読み込みまたは設定がありません');const app=firebase.apps.length?firebase.app():firebase.initializeApp(window.MS_RANK_FIREBASE_CONFIG);const auth=firebase.auth(app);let user=auth.currentUser;if(!user)user=(await auth.signInAnonymously()).user;return {auth,db:firebase.database(app),uid:user.uid};})().catch(e=>{ready=null;throw e});return ready;}
  function node(g){if(!GAMES[g])throw Error('不明なゲーム');return 'leaderboards/'+g+'/scores';}
