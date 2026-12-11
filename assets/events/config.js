@@ -1,3 +1,5 @@
-/* Production event: change only this value for all players on deployment. */
-window.MasEventConfig={active:'none',released:['hyakki']};
+/* Production schedule: JST, start inclusive / end exclusive. No save migration. */
+const MAS_ZODIAC_START=Date.parse('2026-12-11T00:00:00+09:00');
+const MAS_ZODIAC_END=Date.parse('2026-12-25T00:00:00+09:00');
+window.MasEventConfig={get active(){const now=Date.now();return now>=MAS_ZODIAC_START&&now<MAS_ZODIAC_END?'zodiac':'none'},get released(){return Date.now()>=MAS_ZODIAC_START?['hyakki','zodiac']:['hyakki']}};
 (()=>{const valid=['hyakki','zodiac','genju','none'];let override=null;try{const v=sessionStorage.getItem('mathspeed-event-test-v1');if(valid.includes(v))override=v}catch(e){};window.MasEventControl={production:()=>valid.includes(window.MasEventConfig.active)?window.MasEventConfig.active:'none',active:()=>override??window.MasEventControl.production(),isTest:()=>override!==null,set(v){const authorized=document.getElementById('devModeOverlay')?.classList.contains('show')&&document.getElementById('devLogin')?.hidden&&document.getElementById('devTools')?.hidden===false;if(!authorized||!(v===null||valid.includes(v)))return false;override=v;try{v===null?sessionStorage.removeItem('mathspeed-event-test-v1'):sessionStorage.setItem('mathspeed-event-test-v1',v)}catch(e){};window.dispatchEvent(new Event('mas-event-change'));return true}}})();
