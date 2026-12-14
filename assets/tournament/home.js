@@ -1,56 +1,12 @@
-(()=>{'use strict';
-const $=id=>document.getElementById(id);
-async function fetchTournament(){
-  const base=window.MS_RANK_FIREBASE_CONFIG?.databaseURL;
-  if(!base) throw new Error('no databaseURL');
-  const read=async p=>{const r=await fetch(base+'/'+p+'.json',{cache:'no-store'});if(!r.ok) throw new Error('read failed');return r.json();};
-  const id=await read('tournamentActive');
-  if(!id) return null;
-  const pub=await read('tournaments/'+encodeURIComponent(id)+'/public');
-  if(!pub?.published) return null;
-  const players=await read('tournaments/'+encodeURIComponent(id)+'/players')||{};
-  let approved=0,pending=0;
-  for(const v of Object.values(players)){
-    if(!v||typeof v!=='object') continue;
-    const st=v.status||v.state||v.result||'';
-    if(v.approved===true||st==='approved'||st==='active'||st==='accepted') approved++;
-    else if(st==='pending'||st==='applied'||st==='requested'||st===''||v.approved===false) pending++;
-  }
-  return {id,pub,approved,pending};
-}
-function remainLabel(end, now){const ms=end-now;if(ms<=0)return '募集終了';const hours=Math.ceil(ms/36e5);if(hours<=24)return '締切まであと'+hours+'時間';return '締切まであと'+Math.ceil(ms/864e5)+'日';}
-function install(){
-  const e=$('msEventLauncher');
-  if(!e||$('msTourLauncher')) return;
-  const row=document.createElement('div');
-  row.className='msHyakkiHomeRow';
-  const b=document.createElement('button');
-  b.type='button';
-  b.id='msTourLauncher';
-  b.innerHTML='<span>🏆 大会</span><strong id="msTourStatus">大会情報</strong>';
-  b.onclick=()=>location.href='tournament.html';
-  row.append(b);
-  e.parentElement.after(row);
-  const style=document.createElement('style');
-  style.textContent='#titleOverlay #msTourLauncher{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;padding:5px 12px!important;border:2px solid #f6d17b!important;border-radius:8px;background:linear-gradient(#f3d18a,#b27b32)!important;color:#30200e!important;-webkit-text-fill-color:#30200e!important;box-shadow:0 3px 0 #69481c;font-weight:900;font-size:clamp(12px,1.25vw,17px)}#msTourStatus{font-size:clamp(10px,1vw,14px)}#msTourLauncher.recruiting #msTourStatus{background:#852a35;color:#fff2c1!important;-webkit-text-fill-color:#fff2c1!important;padding:2px 8px;border-radius:4px}#msTourLauncher.near-close #msTourStatus{background:#6c2230;color:#fff5d1!important;-webkit-text-fill-color:#fff5d1!important;padding:2px 8px;border-radius:4px}#titleOverlay .ms108Home{overflow-y:auto;overscroll-behavior:contain;justify-content:safe center}#titleOverlay .ms108Home>*{flex-shrink:0}#msTourNews{margin:8px auto;padding:10px;width:100%;max-width:520px;border:2px solid #d3ac63;border-radius:8px;background:#14233f;color:#ffe4a4;text-align:center}#msTourNews[hidden]{display:none!important}#msTourNews img{width:100%;border-radius:4px;display:block}#msTourNews .prize{display:flex;align-items:center;gap:10px;text-align:left}#msTourNews .prize img{width:24%;max-width:95px;background:white}#msTourNews button{margin:8px auto;display:block}#msTourNews p{margin:5px 0;font-size:13px}@media(max-height:580px) and (orientation:landscape){#titleOverlay #msTourLauncher{min-height:25px;padding:2px 6px!important;font-size:11px}}';
-  document.head.append(style);
-  async function refresh(){
-    try{
-      const t=await fetchTournament();
-      if(!t){$('msTourStatus').textContent='大会情報';b.classList.remove('recruiting','near-close');return;}
-      const now=Date.now(), c=t.pub, open=!!c.entryEnabled && now>=c.entryStart && now<c.entryEnd;
-      b.classList.remove('recruiting','near-close');
-      if(open){
-        const remaining=c.entryEnd-now;
-        if(remaining<=36e5*36){$('msTourStatus').textContent='締切間近！ '+t.approved+'人';b.classList.add('near-close');}
-        else {$('msTourStatus').textContent=t.approved>0?(t.approved+'人 参加中！'):'参加者募集中！';b.classList.add('recruiting');}
-      }else if(now<c.entryStart){$('msTourStatus').textContent='募集開始前';}
-      else if(now<c.entryEnd){$('msTourStatus').textContent='受付停止中';}
-      else {$('msTourStatus').textContent='募集終了';}
-      b.title=t.approved+'人承認済み'+(t.pending?'／承認待ち'+t.pending+'人':'')+' ・ '+remainLabel(c.entryEnd,now);
-    }catch(e){$('msTourStatus').textContent='大会情報';b.classList.remove('recruiting','near-close');}
-  }
-  refresh();window.addEventListener('focus',refresh);setInterval(refresh,60000);
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
-})();
+(()=>{'use strict';const $=id=>document.getElementById(id);const date=s=>Date.parse(s+'T00:00:00+09:00');
+const fallback={entryStart:date('2026-12-09'),entryEnd:date('2026-12-16'),qualStart:date('2026-12-16'),qualEnd:date('2026-12-23'),finalStart:date('2026-12-23'),finalEnd:date('2026-12-25')};
+const firstId='2026-winter-01';let state={id:firstId,pub:fallback,mode:'unknown'},running=false;
+function phase(c,t){if(t<c.entryStart)return ['募集開始前','募集開始前'];if(t<c.entryEnd){if(!c.entryEnabled)return ['受付停止中','現在、参加受付を停止しています'];const hours=Math.ceil((c.entryEnd-t)/3600000),days=Math.ceil((c.entryEnd-t)/86400000);const near=c.entryEnd-t<=48*3600000;return [near?'締切間近！':'参加者募集中！',(near?'エントリー締め切り間近！':'参加者募集中！')+' 締切まであと'+(hours<=24?hours+'時間':days+'日')];}if(t<c.qualStart)return ['募集終了','募集終了・予選準備中'];if(t<c.qualEnd)return ['予選期間','予選リーグ期間！ 対戦の開始は大会ページで確認してね'];if(t<c.finalStart)return ['予選終了','決勝準備中'];if(t<c.finalEnd)return ['決勝期間','決勝トーナメント期間！ 大会ページで確認してね'];return ['大会期間終了','大会日程終了・結果は大会ページへ'];}
+const md=t=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'}).format(t);
+function schedule(c){return '募集 '+md(c.entryStart)+'〜'+md(c.entryEnd-1)+' ／ 予選 '+md(c.qualStart)+'〜'+md(c.qualEnd-1)+' ／ 決勝 '+md(c.finalStart)+'〜'+md(c.finalEnd-1);}
+function getView(s,t){if(s.mode==='none')return {status:'大会情報',urgency:'公開中の大会はありません',count:'',schedule:'',priority:false};const c=s.pub;let [status,urgency]=phase(c,t);if(s.mode!=='live'){status='大会情報';urgency=t<c.entryEnd?'申し込み締め切り予定：'+md(c.entryEnd-1)+'（日本時間）':'大会日程・最新状況は大会ページで確認してね';}const valid=Number.isSafeInteger(c.approvedCount)&&c.approvedCount>=0;const count=valid?(s.mode==='live'?'現在 ':'前回確認：')+c.approvedCount+'人 参戦決定！':s.id===firstId?'12/14時点：21人 参戦決定！':'参加人数は大会ページで確認してね';return {status,urgency,count,schedule:schedule(c),priority:t<c.finalEnd};}
+function render(){const v=getView(state,Date.now());for(const [id,value] of [['msTourStatus',v.status],['msTourNewsUrgency',v.urgency],['msTourNewsCount',v.count],['msTourNewsSchedule',v.schedule]]){const e=$(id);if(e)e.textContent=value;}const b=$('msTourLauncher');if(b)b.classList.toggle('recruiting',state.mode==='live'&&(v.status==='締切間近！'||v.status==='参加者募集中！'));}
+async function update(){if(running)return;running=true;try{const base=window.MS_RANK_FIREBASE_CONFIG?.databaseURL;if(!base)throw Error('設定なし');const read=async p=>{const r=await fetch(base.replace(/\/$/,'')+'/'+p+'.json',{cache:'no-store'});if(!r.ok)throw Error('読み込み不可');return r.json()};const id=await read('tournamentActive');if(!id){state={mode:'none'};return;}if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(id))throw Error('大会ID');const pub=await read('tournaments/'+encodeURIComponent(id)+'/public');if(!pub?.published){state={mode:'none'};return;}const keys=Object.keys(fallback);if(!keys.every(k=>Number.isFinite(pub[k]))||!keys.slice(1).every((k,i)=>pub[k]>=pub[keys[i]]))throw Error('日程');state={id,pub,mode:'live'};}catch(e){if(state.mode!=='none')state={...state,mode:'unknown'};}finally{running=false;render();}}
+window.MSTournamentNews={prioritize:()=>getView(state,Date.now()).priority};
+function install(){const e=$('msEventLauncher');if(!e||$('msTourLauncher'))return;const row=document.createElement('div');row.className='msHyakkiHomeRow';const b=document.createElement('button');b.type='button';b.id='msTourLauncher';b.innerHTML='<span>🏆 大会</span><strong id="msTourStatus">大会情報</strong>';b.onclick=()=>location.href='tournament.html';row.append(b);e.parentElement.after(row);const style=document.createElement('style');style.textContent='#titleOverlay #msTourLauncher{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:34px;padding:5px 12px!important;border:2px solid #f6d17b!important;border-radius:8px;background:linear-gradient(#f3d18a,#b27b32)!important;color:#30200e!important;-webkit-text-fill-color:#30200e!important;box-shadow:0 3px 0 #69481c;font-weight:900;font-size:clamp(12px,1.25vw,17px)}#msTourStatus{font-size:clamp(10px,1vw,14px)}#msTourLauncher.recruiting #msTourStatus{background:#852a35;color:#fff2c1!important;-webkit-text-fill-color:#fff2c1!important;padding:2px 8px;border-radius:4px}#titleOverlay .ms108Home{overflow-y:auto;overscroll-behavior:contain;justify-content:safe center}#titleOverlay .ms108Home>*{flex-shrink:0}#msTourNews{margin:8px auto;padding:10px;width:100%;max-width:520px;border:2px solid #d3ac63;border-radius:8px;background:#14233f;color:#ffe4a4;text-align:center}#msTourNews[hidden]{display:none!important}#msTourNews img{width:100%;border-radius:4px;display:block}#msTourNews .prize{display:flex;align-items:center;gap:10px;text-align:left}#msTourNews .prize img{width:24%;max-width:95px;background:white}#msTourNews button{margin:8px auto;display:block}#msTourNews p{margin:5px 0;font-size:13px}@media(max-height:580px) and (orientation:landscape){#titleOverlay #msTourLauncher{min-height:25px;padding:2px 6px!important;font-size:11px}}';document.head.append(style);function refresh(){return update();}render();refresh();window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});setInterval(refresh,60000);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();})();
