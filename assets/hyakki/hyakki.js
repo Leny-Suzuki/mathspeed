@@ -1,5 +1,6 @@
 /* MASPEED 百鬼夜行 EVENT / original pixel portraits (approved) */
 (()=>{'use strict';
+const EVENT_ENCOUNTER_RATE=0.10;
 const KEY='mathspeed-hyakki-event-v1';
 const ROOT='assets/hyakki/';
 const records=[
@@ -28,7 +29,7 @@ let data=load(),offerContinuation=null,demoMatch=false,demoSavedPending=null,dem
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 function remaining(){return records.filter(r=>!data.defeated.includes(r.id));}
 function rollAfterWin(){if(window.MasEventControl.active()!=='hyakki'||window.MasEventControl.isTest())return;if(data.enabled!==true||data.pending||data.current||!remaining().length)return;
- if(Math.random()<.05){const list=remaining();data.pending=list[Math.floor(Math.random()*list.length)].id;}
+ if(Math.random()<EVENT_ENCOUNTER_RATE){const list=remaining();data.pending=list[Math.floor(Math.random()*list.length)].id;}
  save();}
 function howl(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
  const a=new AC(),t=a.currentTime;
@@ -73,7 +74,7 @@ function showModal(tab='intro'){
 }
 function hideModal(){closeEl('hyakkiEventModal');}
 function updateModeUI(){const running=window.MasEventControl.active()==='hyakki'&&!window.MasEventControl.isTest();for(const id of ['hyakkiEnable','hyakkiDisable']){const b=document.getElementById(id);if(b)b.disabled=!running;}const status=document.getElementById('hyakkiModeStatus');if(!status)return;
- status.textContent=!running?'妖怪たちはひゅるりと闇夜に消えていった……。（開催停止または試遊中）':data.enabled===true?'✅ きもだめし中：勝利後5％で妖怪が出現':data.enabled===false?'🌿 通常モード：妖怪は出現しない':'どちらかの遊び方を選んでね。';
+ status.textContent=!running?'妖怪たちはひゅるりと闇夜に消えていった……。（開催停止または試遊中）':data.enabled===true?'✅ きもだめし中：勝利後10％で妖怪が出現':data.enabled===false?'🌿 通常モード：妖怪は出現しない':'どちらかの遊び方を選んでね。';
  for(const [id,yes] of [['hyakkiEnable',true],['hyakkiDisable',false]]){const b=document.getElementById(id);b?.classList.toggle('active',data.enabled===yes);b?.setAttribute('aria-pressed',String(data.enabled===yes))}}
 function setEnabled(v){if(window.MasEventControl.active()!=='hyakki'||window.MasEventControl.isTest())return;data.enabled=!!v;save();updateModeUI();closeEl('hyakkiEncounter');hideModal()}
 function launchButton(){return;const host=document.getElementById('ms109News');if(!host)return;
@@ -97,7 +98,7 @@ function install(){if(document.getElementById('hyakkiEventModal'))return;
       <figure><img src="${ROOT}approved_chochin.webp" alt="提灯お化け"><figcaption>SR 提灯お化け</figcaption></figure>
       <figure><img src="${ROOT}approved_ittanmomen.webp" alt="一反木綿"><figcaption>SR 一反木綿</figcaption></figure>
      </div><p>いつものガチャに4体が追加！ SR・SSRの合計排出率はそのまま。</p></div>
-    <div class="hyakki-intro-section"><h3>② 12体の妖怪が突然乱入！</h3><p>きもだめし中、通常対戦に勝つと5％の確率で「ひゅ〜どろどろ……」と妖怪が現れる。<strong>勝負する／逃げる</strong>を選ぼう！</p>
+    <div class="hyakki-intro-section"><h3>② 12体の妖怪が突然乱入！</h3><p>きもだめし中、通常対戦に勝つと10％の確率で「ひゅ〜どろどろ……」と妖怪が現れる。<strong>勝負する／逃げる</strong>を選ぼう！</p>
        <p>勝てば図鑑に妖怪の絵と紹介が追加され、<b>1体につき500マスコイン</b>。12体で最大6000枚！　一度倒した妖怪はもう出現しないけど、負けた妖怪にはまた出会えるよ。</p></div>
     <div class="hyakki-intro-section hyakki-secret"><img src="${ROOT}sunekosuri_walk_front.png" alt="ひみつきちを歩くすねこすりの小さなドット絵"><div><h3>③ ひみつきちにすねこすりが遊びに来る！</h3><p>きせきねこと同じ確率で秘密基地を訪問！ 出会えたら5,000マスコインをプレゼント！</p></div></div>
      <div class="hyakki-intro-section hyakki-schedule"><h3>④ 開催期間と復刻について</h3><p>百鬼夜行は<strong>期間限定イベント</strong>！ イベント終了後も、いつかまた復活するかも……？</p><p>イベントが終わっても、<b>妖怪図鑑の収集記録や獲得済みの限定キャラはそのまま保存</b>。次回の百鬼夜行では、前回の続きから集められるよ！</p><p>※具体的な開始・終了日時はゲーム内のお知らせで案内するよ。</p></div>
