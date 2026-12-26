@@ -29,7 +29,7 @@ let data=load(),offerContinuation=null,demoMatch=false,demoSavedPending=null,dem
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 function remaining(){return records.filter(r=>!data.defeated.includes(r.id));}
 function rollAfterWin(){if(window.MasEventControl.active()!=='hyakki'||window.MasEventControl.isTest())return;if(data.enabled!==true||data.pending||data.current||!remaining().length)return;
- if(Math.random()<EVENT_ENCOUNTER_RATE){const list=remaining();data.pending=list[Math.floor(Math.random()*list.length)].id;}
+ if(Math.random()<(window.Mukashi?.rate?.()||EVENT_ENCOUNTER_RATE)){const list=remaining();data.pending=list[Math.floor(Math.random()*list.length)].id;}
  save();}
 function howl(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
  const a=new AC(),t=a.currentTime;
